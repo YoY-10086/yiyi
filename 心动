@@ -1,0 +1,720 @@
+种花休闲游戏：《午后花田》
+这是一个基于Three.js开发的第三人称种花休闲小游戏，具有清新治愈的3D卡通风格，对标《心动小镇》的美术风格。游戏实现了花田探索、种花、浇水等核心玩法，支持移动端触屏操作。
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>午后花田 - 休闲种花游戏</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/objects/Reflector.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f0f8ff;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #game-ui {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            pointer-events: auto;
+        }
+        
+        .action-button {
+            background-color: #a8e6cf;
+            border: none;
+            border-radius: 50px;
+            color: #2d5059;
+            padding: 15px 25px;
+            margin: 0 10px;
+            font-size: 18px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+            touch-action: manipulation;
+        }
+        
+        .action-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        #seed-selection {
+            position: absolute;
+            bottom: 100px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            pointer-events: auto;
+            visibility: hidden;
+        }
+        
+        .seed-option {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            margin: 0 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .seed-option:hover, .seed-option.selected {
+            transform: scale(1.1);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        #game-title {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            color: #2d5059;
+            font-size: 32px;
+            text-shadow: 1px 1px 3px rgba(255, 255, 255, 0.8);
+        }
+        
+        .plant-type-icon {
+            font-size: 24px;
+        }
+        
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 150px;
+            height: 150px;
+            pointer-events: auto;
+        }
+        
+        .d-pad {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        
+        .d-pad-button {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background-color: rgba(168, 230, 207, 0.7);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2d5059;
+            font-size: 24px;
+        }
+        
+        .d-pad-up {
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .d-pad-left {
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+        }
+        
+        .d-pad-right {
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+        }
+        
+        .d-pad-down {
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui-overlay">
+            <h1 id="game-title">午后花田</h1>
+            
+            <div id="seed-selection">
+                <div class="seed-option" data-plant="flower1">
+                    <div class="plant-type-icon">🌷</div>
+                </div>
+                <div class="seed-option" data-plant="flower2">
+                    <div class="plant-type-icon">🌼</div>
+                </div>
+                <div class="seed-option" data-plant="flower3">
+                    <div class="plant-type-icon">🌸</div>
+                </div>
+                <div class="seed-option" data-plant="flower4">
+                    <div class="plant-type-icon">🌻</div>
+                </div>
+            </div>
+            
+            <div id="game-ui">
+                <button class="action-button" id="plant-button">种花</button>
+                <button class="action-button" id="water-button">浇水</button>
+                <button class="action-button" id="harvest-button">收获</button>
+            </div>
+            
+            <div id="mobile-controls" style="display: none;">
+                <div class="d-pad">
+                    <div class="d-pad-button d-pad-up">▲</div>
+                    <div class="d-pad-button d-pad-left">◀</div>
+                    <div class="d-pad-button d-pad-right">▶</div>
+                    <div class="d-pad-button d-pad-down">▼</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // 游戏核心变量
+        let scene, camera, renderer, controls;
+        let player, flowers = [];
+        let isPlanting = false;
+        let selectedPlant = null;
+        let isMobile = false;
+        
+        // 初始化游戏
+        function init() {
+            // 检测是否为移动设备
+            isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            if (isMobile) {
+                document.getElementById('mobile-controls').style.display = 'block';
+            }
+            
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf0f8ff);
+            
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+            
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+            
+            // 添加控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 5;
+            controls.maxDistance = 20;
+            controls.maxPolarAngle = Math.PI / 2.2;
+            
+            // 添加光照
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 5);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.camera.left = -20;
+            directionalLight.shadow.camera.right = 20;
+            directionalLight.shadow.camera.top = 20;
+            directionalLight.shadow.camera.bottom = -20;
+            scene.add(directionalLight);
+            
+            // 创建游戏世界
+            createWorld();
+            
+            // 创建玩家
+            createPlayer();
+            
+            // 创建一些花朵作为示例
+            createSampleFlowers();
+            
+            // 设置事件监听
+            setupEventListeners();
+            
+            // 开始动画循环
+            animate();
+        }
+        
+        // 创建游戏世界
+        function createWorld() {
+            // 创建地面
+            const groundGeometry = new THREE.PlaneGeometry(30, 30);
+            const groundMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xa8e6cf,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // 创建小路径
+            const pathGeometry = new THREE.PlaneGeometry(2, 30);
+            const pathMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xf5e8d4,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            const path = new THREE.Mesh(pathGeometry, pathMaterial);
+            path.rotation.x = -Math.PI / 2;
+            path.position.set(0, 0.01, 0);
+            path.receiveShadow = true;
+            scene.add(path);
+            
+            // 创建小房屋
+            const houseGeometry = new THREE.BoxGeometry(4, 3, 4);
+            const houseMaterial = new THREE.MeshStandardMaterial({ color: 0xffd166 });
+            const house = new THREE.Mesh(houseGeometry, houseMaterial);
+            house.position.set(8, 1.5, 8);
+            house.castShadow = true;
+            house.receiveShadow = true;
+            scene.add(house);
+            
+            // 创建屋顶
+            const roofGeometry = new THREE.ConeGeometry(3.5, 2, 4);
+            const roofMaterial = new THREE.MeshStandardMaterial({ color: 0xff6b6b });
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.set(8, 3, 8);
+            roof.rotation.y = Math.PI / 4;
+            roof.castShadow = true;
+            scene.add(roof);
+            
+            // 创建栅栏
+            for (let i = -10; i <= 10; i += 2) {
+                // 左右栅栏
+                const fenceGeometry = new THREE.BoxGeometry(0.3, 1, 10);
+                const fenceMaterial = new THREE.MeshStandardMaterial({ color: 0xf5e8d4 });
+                const fence = new THREE.Mesh(fenceGeometry, fenceMaterial);
+                fence.position.set(i, 0.5, -10);
+                fence.castShadow = true;
+                scene.add(fence);
+                
+                const fence2 = new THREE.Mesh(fenceGeometry, fenceMaterial);
+                fence2.position.set(i, 0.5, 10);
+                fence2.castShadow = true;
+                scene.add(fence2);
+            }
+            
+            // 创建花田
+            for (let i = -8; i <= 8; i += 2) {
+                for (let j = -8; j <= 8; j += 2) {
+                    // 跳过路径位置
+                    if (Math.abs(i) < 1) continue;
+                    
+                    const grassGeometry = new THREE.PlaneGeometry(1.5, 1.5);
+                    const grassMaterial = new THREE.MeshStandardMaterial({ 
+                        color: 0xd8f3dc,
+                        side: THREE.DoubleSide
+                    });
+                    const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+                    grass.rotation.x = -Math.PI / 2;
+                    grass.position.set(i, 0.02, j);
+                    grass.receiveShadow = true;
+                    scene.add(grass);
+                }
+            }
+        }
+        
+        // 创建玩家
+        function createPlayer() {
+            // 玩家组
+            player = new THREE.Group();
+            
+            // 玩家身体
+            const bodyGeometry = new THREE.CapsuleGeometry(0.4, 1, 4, 8);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xffadad });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 1;
+            body.castShadow = true;
+            player.add(body);
+            
+            // 玩家头部
+            const headGeometry = new THREE.SphereGeometry(0.5, 16, 16);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xf8edda });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 1.8;
+            head.castShadow = true;
+            player.add(head);
+            
+            // 玩家眼睛
+            const eyeGeometry = new THREE.SphereGeometry(0.1, 8, 8);
+            const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.2, 1.9, 0.4);
+            player.add(leftEye);
+            
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.2, 1.9, 0.4);
+            player.add(rightEye);
+            
+            // 玩家手臂
+            const armGeometry = new THREE.CapsuleGeometry(0.15, 0.6, 4, 8);
+            const armMaterial = new THREE.MeshStandardMaterial({ color: 0xffadad });
+            
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.6, 1.2, 0);
+            leftArm.rotation.z = Math.PI / 4;
+            leftArm.castShadow = true;
+            player.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.6, 1.2, 0);
+            rightArm.rotation.z = -Math.PI / 4;
+            rightArm.castShadow = true;
+            player.add(rightArm);
+            
+            // 玩家腿部
+            const legGeometry = new THREE.CapsuleGeometry(0.15, 0.6, 4, 8);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0x7a5c58 });
+            
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.2, 0.4, 0);
+            leftLeg.castShadow = true;
+            player.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.2, 0.4, 0);
+            rightLeg.castShadow = true;
+            player.add(rightLeg);
+            
+            player.position.set(0, 0, 0);
+            scene.add(player);
+        }
+        
+        // 创建示例花朵
+        function createSampleFlowers() {
+            // 创建一些花朵示例
+            for (let i = -6; i <= 6; i += 3) {
+                for (let j = -6; j <= 6; j += 3) {
+                    if (Math.abs(i) < 1 || Math.abs(j) < 1) continue;
+                    
+                    createFlower(new THREE.Vector3(i, 0, j), Math.floor(Math.random() * 4));
+                }
+            }
+        }
+        
+        // 创建单朵花
+        function createFlower(position, type) {
+            const flower = new THREE.Group();
+            
+            // 花茎
+            const stemGeometry = new THREE.CylinderGeometry(0.05, 0.05, 1, 8);
+            const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x52b69a });
+            const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+            stem.position.y = 0.5;
+            stem.castShadow = true;
+            flower.add(stem);
+            
+            // 花瓣
+            const petalGeometry = new THREE.SphereGeometry(0.3, 16, 16);
+            let petalMaterial;
+            
+            switch(type) {
+                case 0: // 郁金香
+                    petalMaterial = new THREE.MeshStandardMaterial({ color: 0xe63946 });
+                    break;
+                case 1: // 向日葵
+                    petalMaterial = new THREE.MeshStandardMaterial({ color: 0xffb703 });
+                    break;
+                case 2: // 樱花
+                    petalMaterial = new THREE.MeshStandardMaterial({ color: 0xffb3c5 });
+                    break;
+                case 3: // 雏菊
+                    petalMaterial = new THREE.MeshStandardMaterial({ color: 0xfee440 });
+                    break;
+            }
+            
+            // 创建花瓣，围绕中心
+            for (let i = 0; i < 8; i++) {
+                const petal = new THREE.Mesh(petalGeometry, petalMaterial);
+                const angle = (i / 8) * Math.PI * 2;
+                petal.position.set(
+                    Math.cos(angle) * 0.2,
+                    1,
+                    Math.sin(angle) * 0.2
+                );
+                petal.scale.set(0.5, 0.5, 0.5);
+                petal.castShadow = true;
+                flower.add(petal);
+            }
+            
+            // 花心
+            const centerGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+            const centerMaterial = new THREE.MeshStandardMaterial({ color: 0xf1faee });
+            const center = new THREE.Mesh(centerGeometry, centerMaterial);
+            center.position.y = 1;
+            center.castShadow = true;
+            flower.add(center);
+            
+            flower.position.copy(position);
+            flower.userData = { 
+                type: type,
+                growth: 1.0,
+                watered: false
+            };
+            
+            scene.add(flower);
+            flowers.push(flower);
+            
+            return flower;
+        }
+        
+        // 设置事件监听
+        function setupEventListeners() {
+            // 窗口大小变化
+            window.addEventListener('resize', onWindowResize);
+            
+            // 按钮点击事件
+            document.getElementById('plant-button').addEventListener('click', () => {
+                showSeedSelection();
+            });
+            
+            document.getElementById('water-button').addEventListener('click', () => {
+                waterFlower();
+            });
+            
+            document.getElementById('harvest-button').addEventListener('click', () => {
+                harvestFlower();
+            });
+            
+            // 种子选择
+            const seedOptions = document.querySelectorAll('.seed-option');
+            seedOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    const type = parseInt(option.dataset.plant.replace('flower', '')) - 1;
+                    selectedPlant = type;
+                    seedOptions.forEach(opt => opt.classList.remove('selected'));
+                    option.classList.add('selected');
+                    hideSeedSelection();
+                    plantFlower();
+                });
+            });
+            
+            // 移动端触摸控制
+            if (isMobile) {
+                const dPadButtons = document.querySelectorAll('.d-pad-button');
+                dPadButtons.forEach(button => {
+                    button.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        const direction = button.textContent;
+                        movePlayer(direction);
+                    });
+                });
+            }
+            
+            // 鼠标控制
+            document.addEventListener('keydown', (e) => {
+                switch(e.key) {
+                    case 'ArrowUp':
+                        movePlayer('up');
+                        break;
+                    case 'ArrowDown':
+                        movePlayer('down');
+                        break;
+                    case 'ArrowLeft':
+                        movePlayer('left');
+                        break;
+                    case 'ArrowRight':
+                        movePlayer('right');
+                        break;
+                }
+            });
+        }
+        
+        // 窗口大小变化处理
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // 显示种子选择
+        function showSeedSelection() {
+            document.getElementById('seed-selection').style.visibility = 'visible';
+        }
+        
+        // 隐藏种子选择
+        function hideSeedSelection() {
+            document.getElementById('seed-selection').style.visibility = 'hidden';
+        }
+        
+        // 种花功能
+        function plantFlower() {
+            // 检查玩家位置附近是否有空地
+            const x = Math.round(player.position.x);
+            const z = Math.round(player.position.z);
+            
+            // 简单检查，是否已存在花朵
+            const existingFlower = flowers.some(flower => 
+                Math.round(flower.position.x) === x && 
+                Math.round(flower.position.z) === z
+            );
+            
+            if (existingFlower) {
+                alert("这里已经有一朵花了！");
+                return;
+            }
+            
+            // 创建花朵
+            createFlower(new THREE.Vector3(x, 0, z), selectedPlant);
+        }
+        
+        // 浇水功能
+        function waterFlower() {
+            const x = Math.round(player.position.x);
+            const z = Math.round(player.position.z);
+            
+            const flower = flowers.find(flower => 
+                Math.round(flower.position.x) === x && 
+                Math.round(flower.position.z) === z
+            );
+            
+            if (flower) {
+                flower.userData.watered = true;
+                // 简单的浇水动画
+                const waterDropGeometry = new THREE.SphereGeometry(0.1, 8, 8);
+                const waterDropMaterial = new THREE.MeshStandardMaterial({ color: 0x90e0ef, transparent: true, opacity: 0.7 });
+                const waterDrop = new THREE.Mesh(waterDropGeometry, waterDropMaterial);
+                waterDrop.position.set(x, 1, z);
+                scene.add(waterDrop);
+                
+                // 动画效果
+                const animateWater = () => {
+                    waterDrop.position.y += 0.05;
+                    waterDrop.material.opacity -= 0.01;
+                    
+                    if (waterDrop.material.opacity <= 0) {
+                        scene.remove(waterDrop);
+                    } else {
+                        requestAnimationFrame(animateWater);
+                    }
+                };
+                
+                animateWater();
+            } else {
+                alert("这里没有花朵可以浇水！");
+            }
+        }
+        
+        // 收获功能
+        function harvestFlower() {
+            const x = Math.round(player.position.x);
+            const z = Math.round(player.position.z);
+            
+            const flowerIndex = flowers.findIndex(flower => 
+                Math.round(flower.position.x) === x && 
+                Math.round(flower.position.z) === z
+            );
+            
+            if (flowerIndex !== -1) {
+                const flower = flowers[flowerIndex];
+                // 简单动画：移除花朵
+                scene.remove(flower);
+                flowers.splice(flowerIndex, 1);
+            } else {
+                alert("这里没有花朵可以收获！");
+            }
+        }
+        
+        // 移动玩家
+        function movePlayer(direction) {
+            const moveDistance = 0.5;
+            
+            switch(direction) {
+                case 'up':
+                    player.position.z -= moveDistance;
+                    break;
+                case 'down':
+                    player.position.z += moveDistance;
+                    break;
+                case 'left':
+                    player.position.x -= moveDistance;
+                    break;
+                case 'right':
+                    player.position.x += moveDistance;
+                    break;
+            }
+            
+            // 限制玩家移动范围
+            player.position.x = Math.max(-10, Math.min(10, player.position.x));
+            player.position.z = Math.max(-10, Math.min(10, player.position.z));
+            
+            // 更新相机跟随
+            updateCamera();
+        }
+        
+        // 更新相机，跟随玩家
+        function updateCamera() {
+            const cameraOffset = new THREE.Vector3(0, 5, 8);
+            const idealPosition = player.position.clone().add(cameraOffset);
+            
+            // 平滑移动相机
+            camera.position.lerp(idealPosition, 0.1);
+            camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
+        }
+        
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // 更新控制器
+            controls.update();
+            
+            // 让花朵轻轻摇摆
+            const time = Date.now() * 0.001;
+            flowers.forEach((flower, index) => {
+                flower.rotation.z = Math.sin(time + index) * 0.05;
+                flower.rotation.x = Math.sin(time * 0.7 + index) * 0.02;
+            });
+            
+            // 更新相机跟随
+            updateCamera();
+            
+            // 渲染场景
+            renderer.render(scene, camera);
+        }
+        
+        // 启动游戏
+        init();
+    </script>
+</body>
+</html>
